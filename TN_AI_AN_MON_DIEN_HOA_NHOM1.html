@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Thí nghiệm Ăn mòn điện hóa</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --text-color: #ffffff;
+            --panel-bg: #d1f2eb;
+            --accent-yellow: #f1c40f;
+            --btn-ui: #333;
+        }
+
+        body.light-mode {
+            --bg-color: #f0f2f5;
+            --text-color: #1a1a1a;
+            --btn-ui: #ddd;
+        }
+
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Arial; background: var(--bg-color); color: var(--text-color); display: flex; height: 100vh; transition: 0.3s; }
+
+        /* Nút chức năng góc trái */
+        .top-controls { position: absolute; top: 15px; left: 20px; display: flex; gap: 10px; z-index: 100; }
+        .btn-control { padding: 8px 15px; border-radius: 20px; border: 1px solid #666; background: var(--btn-ui); color: var(--text-color); cursor: pointer; font-weight: bold; font-size: 0.85rem; }
+
+        .left-panel { width: 66%; padding: 15px; position: relative; display: flex; flex-direction: column; align-items: center; }
+        
+        .header-title { margin-top: 60px; margin-bottom: 10px; padding: 5px 0; text-align: center; width: 100%; z-index: 10; }
+
+        .lab-stage { width: 100%; height: 460px; position: relative; border-bottom: 5px solid #444; margin-top: 10px; background: rgba(255,255,255,0.02); }
+        #rope-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+
+        .reaction-menu {
+            position: absolute; left: 20px; top: 160px; width: 220px;
+            background: #fef9e7; border: 3px solid var(--accent-yellow);
+            border-radius: 15px; padding: 12px; box-shadow: 5px 5px 15px rgba(0,0,0,0.4);
+            color: #333; z-index: 20;
+        }
+        .btn-react { width: 100%; margin: 5px 0; padding: 10px; border: none; border-radius: 8px; cursor: pointer; color: white; font-weight: bold; font-size: 0.85rem; }
+
+        .draggable { position: absolute; cursor: move; z-index: 10; user-select: none; }
+        .metal-fe { width: 25px; height: 140px; background: #95a5a6; color: #000; display: flex; justify-content: center; align-items: center; font-weight: bold; border: 1px solid #777; }
+        .metal-cu { width: 25px; height: 140px; background: #d35400; color: #fff; display: flex; justify-content: center; align-items: center; font-weight: bold; border: 1px solid #a04000; }
+        
+        .beaker { width: 160px; height: 180px; border: 4px solid rgba(255,255,255,0.3); border-top: none; border-radius: 0 0 25px 25px; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.05); }
+        .liquid { position: absolute; bottom: 0; width: 100%; height: 0%; background: rgba(52, 152, 219, 0.4); transition: height 1s; }
+
+        .bulb-box { width: 80px; height: 110px; display: flex; flex-direction: column; align-items: center; }
+        .bulb-glass { width: 60px; height: 60px; background: rgba(255,255,255,0.1); border: 2px solid #888; border-radius: 50%; transition: 0.3s; }
+        .is-glowing .bulb-glass { background: var(--accent-yellow) !important; box-shadow: 0 0 60px var(--accent-yellow); border-color: #fff; }
+        .bulb-base { width: 45px; height: 30px; background: #555; margin-top: -5px; border-radius: 5px; position: relative; border: 1px solid #333; }
+        
+        .contact-point { width: 12px; height: 12px; background: #fbff00; border-radius: 50%; position: absolute; top: 8px; border: 1px solid #000; }
+        .left-pt { left: 4px; }
+        .right-pt { right: 4px; }
+
+        .wire-handle { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 5px #000; z-index: 15; }
+        .handle-red { background: #e74c3c; }
+        .handle-black { background: #2c3e50; }
+
+        .right-panel { width: 34%; background: var(--panel-bg); padding: 20px; color: #333; display: flex; flex-direction: column; gap: 8px; border-left: 5px solid #aed6f1; }
+        .item-btn { padding: 10px; background: #fff; border-radius: 8px; cursor: pointer; font-weight: bold; display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); font-size: 0.9rem; }
+        
+        .eq-display-wide { position: absolute; bottom: 15px; width: 90%; background: #fff; color: #222; padding: 18px; border-radius: 15px; text-align: center; font-size: 1.5rem; box-shadow: 0 5px 15px rgba(0,0,0,0.3); border: 2px solid #ddd; z-index: 30; min-height: 35px; }
+    </style>
+</head>
+<body>
+
+<div class="top-controls">
+    <button class="btn-control" onclick="toggleTheme()">☀️ Sáng/Tối</button>
+</div>
+
+<div class="left-panel">
+    <h2 class="header-title">🧪 PHÒNG THÍ NGHIỆM ĂN MÒN ĐIỆN HÓA</h2>
+    
+    <div class="reaction-menu">
+        <h4 style="margin:0 0 10px 0; text-align:center;">Phương trình</h4>
+        <button class="btn-react" style="background:#3498db" onclick="setEq('Fe + H₂SO₄ → FeSO₄ + H₂')">Tổng quát</button>
+        <button class="btn-react" style="background:#2ecc71" onclick="setEq('Fe → Fe²⁺ + 2e⁻')">Tại cực (-) Fe</button>
+        <button class="btn-react" style="background:#e67e22" onclick="setEq('2H⁺ + 2e⁻ → H₂')">Tại cực (+) Cu</button>
+    </div>
+
+    <div class="lab-stage" id="stage">
+        <canvas id="rope-canvas"></canvas>
+        <div class="beaker" id="beaker"><div class="liquid" id="liquid"></div></div>
+    </div>
+
+    <div class="eq-display-wide" id="display-text">Lắp mạch điện để bắt đầu...</div>
+</div>
+
+<div class="right-panel">
+    <h3 style="text-align:center; margin: 10px 0;">Dụng cụ & Hóa chất</h3>
+    <div class="item-btn" onclick="addLiquid()">🍶 Dung dịch H₂SO₄</div>
+    <div class="item-btn" onclick="spawnWire('#e74c3c', 'red')">🔴 Thêm Dây Đỏ</div>
+    <div class="item-btn" onclick="spawnWire('#2c3e50', 'black')">⚫ Thêm Dây Đen</div>
+    <div class="item-btn" onclick="spawnItem('bulb')">💡 Thêm Bóng đèn</div>
+    <div class="item-btn" onclick="spawnItem('fe')">🔩 Thanh Sắt (Fe)</div>
+    <div class="item-btn" onclick="spawnItem('cu')">🟠 Thanh Đồng (Cu)</div>
+    <button style="margin-top:auto; padding:12px; background:#e74c3c; color:#fff; border:none; border-radius:10px; cursor:pointer; font-weight:bold;" onclick="location.reload()">🔄 LÀM MỚI</button>
+</div>
+
+<script>
+    const stage = document.getElementById('stage');
+    const canvas = document.getElementById('rope-canvas');
+    const ctx = canvas.getContext('2d');
+    let ropes = [];
+    let isAcid = false;
+
+    function toggleTheme() { document.body.classList.toggle('light-mode'); }
+
+    function addLiquid() { 
+        document.getElementById('liquid').style.height = '70%'; 
+        isAcid = true; 
+        document.getElementById('display-text').innerText = "Đã rót Dung dịch H₂SO₄.";
+    }
+
+    function resize() { canvas.width = stage.clientWidth; canvas.height = stage.clientHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function spawnWire(color, type) {
+        const startX = stage.clientWidth / 2;
+        const h1 = createHandle(startX - 60, 40, type);
+        const h2 = createHandle(startX + 60, 40, type);
+        const rope = { segments: [], h1, h2, color, type, length: 240, num: 15 };
+        for(let i=0; i<=rope.num; i++) {
+            let x = (startX-60) + (i*8);
+            rope.segments.push({x, y:40, oldX:x, oldY:40});
+        }
+        ropes.push(rope);
+    }
+
+    function createHandle(x, y, type) {
+        const el = document.createElement('div');
+        el.className = `draggable wire-handle handle-${type}`;
+        el.style.left = x + 'px'; el.style.top = y + 'px';
+        stage.appendChild(el);
+        makeDraggable(el);
+        return el;
+    }
+
+    function spawnItem(type) {
+        const el = document.createElement('div');
+        el.className = `draggable ${type}-item`;
+        const spawnX = stage.clientWidth - 100;
+        if(type==='bulb') {
+            el.innerHTML = `<div class="bulb-box"><div class="bulb-glass"></div><div class="bulb-base"><div class="contact-point left-pt"></div><div class="contact-point right-pt"></div></div></div>`;
+            el.style.left = (stage.clientWidth/2 - 40) + 'px'; el.style.top = '100px';
+        } else {
+            el.className += (type==='fe' ? ' metal-fe' : ' metal-cu');
+            el.innerText = type.toUpperCase();
+            el.style.left = spawnX + 'px'; el.style.top = (type==='fe' ? '80px' : '260px');
+        }
+        stage.appendChild(el);
+        makeDraggable(el);
+    }
+
+    function makeDraggable(el) {
+        let p1=0, p2=0, p3=0, p4=0;
+        el.onmousedown = (e) => {
+            e.preventDefault();
+            p3 = e.clientX; p4 = e.clientY;
+            document.onmouseup = () => { document.onmousemove = null; };
+            document.onmousemove = (e) => {
+                p1 = p3 - e.clientX; p2 = p4 - e.clientY;
+                p3 = e.clientX; p4 = e.clientY;
+                el.style.top = (el.offsetTop - p2) + "px";
+                el.style.left = (el.offsetLeft - p1) + "px";
+            };
+        };
+    }
+
+    function update() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ropes.forEach(r => {
+            r.segments[0].x = r.h1.offsetLeft + 10;
+            r.segments[0].y = r.h1.offsetTop + 10;
+            r.segments[r.num].x = r.h2.offsetLeft + 10;
+            r.segments[r.num].y = r.h2.offsetTop + 10;
+            for(let s of r.segments) {
+                let vx = (s.x - s.oldX) * 0.94;
+                let vy = (s.y - s.oldY) * 0.94;
+                s.oldX = s.x; s.oldY = s.y;
+                s.x += vx; s.y += vy + 0.6;
+            }
+            for(let i=0; i<6; i++) {
+                for(let j=0; j<r.num; j++) {
+                    let s1 = r.segments[j], s2 = r.segments[j+1];
+                    let dx = s2.x - s1.x, dy = s2.y - s1.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    let diff = ((r.length/r.num) - dist) / dist;
+                    s1.x -= dx * diff * 0.5; s1.y -= dy * diff * 0.5;
+                    s2.x += dx * diff * 0.5; s2.y += dy * diff * 0.5;
+                }
+            }
+            ctx.beginPath(); ctx.lineWidth = 6; ctx.strokeStyle = r.color; ctx.lineCap = 'round';
+            ctx.moveTo(r.segments[0].x, r.segments[0].y);
+            for(let j=1; j<=r.num; j++) ctx.lineTo(r.segments[j].x, r.segments[j].y);
+            ctx.stroke();
+        });
+        checkCircuit();
+        requestAnimationFrame(update);
+    }
+
+    function checkCircuit() {
+        const fe = document.querySelector('.fe-item'), cu = document.querySelector('.cu-item'), bulb = document.querySelector('.bulb-item');
+        const beaker = document.getElementById('beaker').getBoundingClientRect();
+        if(!fe || !cu || !bulb) return;
+
+        const feIn = isAcid && isOver(fe, beaker), cuIn = isAcid && isOver(cu, beaker);
+        const rWire = ropes.find(r => r.type === 'red'), bWire = ropes.find(r => r.type === 'black');
+        if(!rWire || !bWire) return;
+
+        let rOnMetal = isOver(rWire.h1, fe.getBoundingClientRect()) || isOver(rWire.h1, cu.getBoundingClientRect());
+        let bOnMetal = isOver(bWire.h1, fe.getBoundingClientRect()) || isOver(bWire.h1, cu.getBoundingClientRect());
+        const lContact = document.querySelector('.left-pt').getBoundingClientRect();
+        const rContact = document.querySelector('.right-pt').getBoundingClientRect();
+        let rOnBulb = isOver(rWire.h2, lContact) || isOver(rWire.h2, rContact);
+        let bOnBulb = isOver(bWire.h2, lContact) || isOver(bWire.h2, rContact);
+
+        if(feIn && cuIn && rOnMetal && bOnMetal && rOnBulb && bOnBulb) {
+            bulb.classList.add('is-glowing');
+        } else {
+            bulb.classList.remove('is-glowing');
+        }
+    }
+
+    function isOver(el, rect) {
+        const r1 = el.getBoundingClientRect();
+        return !(r1.right < rect.left || r1.left > rect.right || r1.bottom < rect.top || r1.top > rect.bottom);
+    }
+
+    function setEq(t) { 
+        let formatted = t.replace(/(\d+)/g, '<sub>$1</sub>').replace(/(2\+|e-|\+)/g, m => m==='+'?'+':'<sup>'+m+'</sup>');
+        document.getElementById('display-text').innerHTML = formatted; 
+    }
+    
+    update();
+</script>
+</body>
+</html>
